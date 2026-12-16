@@ -1,0 +1,57 @@
+НОЧНЫЕ ЗАМОРОЗКИ В ТЕПЛИЦЕ (MOSQUITTO, N8N, PYTHON, POSTGRESQL, OLLAMA, TELEGRAM, DOCKER COMPOSE, CLOUDFLARE TUNNEL)
+Эпизод 76. Канал: @ByteAutomate_AI
+
+ЧТО ЭТО
+Сторож для 2-3 теплиц: будит агронома до того, как температура дойдёт до порога, и сообщает о замолчавшем датчике. Без подписки на облачный сервис. Это шаблон без боевого прогона: на живом сервере, с настоящими датчиками, Telegram и туннелем он не запускался. Проверены только правила тревоги на выдуманных данных.
+
+В АРХИВЕ
+- docker-compose.yml: PostgreSQL 16, Mosquitto, n8n, Ollama, дежурный скрипт, cloudflared;
+- core.py: правила тревоги (падение за 15 минут, порог культуры, нет связи 5 минут, точка росы);
+- watch.py, watch.Dockerfile: проверка раз в минуту, Telegram с кнопками;
+- greenhouse_n8n.json: приём MQTT и запись в базу, идентификаторы подключений пустые;
+- init.sql, mosquitto.conf, .env.example;
+- sample_data/night.json: выдуманная ночь для пробы;
+- test_core.py: проверки правил;
+- backup.sh: резервная копия.
+
+ПРОБА ЗА МИНУТУ, БЕЗ СЕРВЕРА
+python core.py
+python -m unittest test_core
+
+ЗАПУСК (ориентир, сначала на тестовой машине)
+1. cp .env.example .env и заполните все поля.
+2. Создайте пароль брокера (тот же, что MQTT_PASSWORD):
+   docker run --rm -it -v "$PWD:/w" eclipse-mosquitto:2 mosquitto_passwd -c /w/passwd greenhouse
+   Если брокер не читает файл passwd: sudo chown 1883:1883 passwd
+3. docker compose up -d --build
+4. docker compose exec ollama ollama pull qwen2.5:7b
+5. Откройте n8n (http://127.0.0.1:5678), импортируйте greenhouse_n8n.json. Подключения: MQTT (хост mosquitto, порт 1883, логин и пароль из .env) и PostgreSQL (хост postgres, база и пользователь greenhouse). Включите сценарий.
+6. Впишите свои датчики и культуры в таблицу sensors.
+7. Напишите боту /start и укажите номер своего чата в TELEGRAM_CHAT_ID.
+8. Туннель по желанию: docker compose --profile tunnel up -d
+
+ЧТО ШЛЁТ ДАТЧИК
+Топик greenhouse/gh1/telemetry, тело {"temp": 11.4, "humidity": 78}.
+Команда обогреву после нажатия кнопки: топик greenhouse/gh1/heater/cmd, тело ON. Выключение и защиту реле настройте на самом контроллере.
+
+ЧЕСТНЫЕ ОГРАНИЧЕНИЯ
+1. Docker, PostgreSQL, Mosquitto, n8n, Telegram, туннель и qwen2.5 автор с этим набором не запускал.
+2. Пороги и скорость падения в коде примерные: их задаёт агроном. Расчёт не гарантирует спасение посадок.
+3. Пушку и котёл не включать без проверки пожарной и газовой безопасности.
+4. Обрыв интернета или питания: сигнал не дойдёт. Нужны резервное питание, запасная связь, местная сирена.
+5. Порт 1883 не открывайте в интернет. Редактор n8n закройте паролем и Cloudflare Access.
+6. Условия Cloudflare Tunnel и доступность Telegram проверяйте на момент запуска.
+7. Суммы и градусы в ролике: оценка и пример.
+
+РЕЗЕРВНАЯ КОПИЯ
+bash backup.sh. Правило 3-2-1: три копии, два носителя, одна вне сервера. Оригиналы не удалять, пока восстановление не проверено.
+
+VPS
+Timeweb Cloud https://timeweb.cloud/r/nf413716 (ПАРТНЁРСКАЯ ССЫЛКА: автор получает вознаграждение; бонус и тариф проверяйте на момент заказа).
+
+ИСХОДНИКИ
+Репозиторий этого набора на GitHub: https://github.com/Kavilucky/ep76-greenhouse-frost-guard-fullscreen
+git clone https://github.com/Kavilucky/ep76-greenhouse-frost-guard-fullscreen
+
+ВОПРОСЫ И ВНЕДРЕНИЕ ПОД КЛЮЧ
+Канал: @ByteAutomate_AI. Внедрение под ключ в ваш бизнес: @konstantin_100.

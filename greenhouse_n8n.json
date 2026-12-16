@@ -1,0 +1,27 @@
+{
+  "name": "Теплица: датчики MQTT в PostgreSQL",
+  "nodes": [
+    {
+      "parameters": {"topics": "greenhouse/+/telemetry", "options": {"jsonParseBody": true}},
+      "id": "mqtt-in",
+      "name": "Датчики MQTT",
+      "type": "n8n-nodes-base.mqttTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO readings (sensor_id, temp, humidity) SELECT id, $2::numeric, $3::numeric FROM sensors WHERE id = $1",
+        "options": {"queryReplacement": "={{ [$json.topic.split('/')[1], $json.message.temp, $json.message.humidity] }}"}
+      },
+      "id": "pg-insert",
+      "name": "Записать показания",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [520, 300]
+    }
+  ],
+  "connections": {"Датчики MQTT": {"main": [[{"node": "Записать показания", "type": "main", "index": 0}]]}},
+  "settings": {"executionOrder": "v1"}
+}
